@@ -13,7 +13,7 @@ db: Optional[AsyncIOMotorDatabase] = None
 
 async def connect_to_mongo() -> None:
     global client, db
-    client = AsyncIOMotorClient(settings.mongodb_url)
+    client = AsyncIOMotorClient(settings.mongodb_url, tz_aware=True)
     db = client[settings.mongodb_db_name]
 
     # Enforced at the DB level, not just app level - protects against races.

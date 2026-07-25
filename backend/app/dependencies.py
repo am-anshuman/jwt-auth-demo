@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import Depends, HTTPException, status
@@ -26,7 +28,8 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> UserOut:
         if payload.get("type") != "access":
             raise credentials_exception
         user_id = payload.get("sub")
-        if user_id is None:
+        issued_at = payload.get("iat")
+        if user_id is None or issued_at is None:
             raise credentials_exception
     except JWTError:
         raise credentials_exception
@@ -39,5 +42,17 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> UserOut:
 
     if user_doc is None:
         raise credentials_exception
+
+    # If the user has logged out since this token was issued, reject it even
+    # though the JWT signature/expiry are still otherwise valid. Without this
+    # check, access tokens would keep working for up to their full lifetime
+    # after logout.
+    invalid_before = user_doc.get("tokens_invalid_before")
+    if invalid_before is not None:
+        issued_at_dt = datetime.fromtimestamp(issued_at, tz=timezone.utc)
+        if invalid_before.tzinfo is None:
+            invalid_before = invalid_before.replace(tzinfo=timezone.utc)
+        if issued_at_dt < invalid_before:
+            raise credentials_exception
 
     return UserOut(**user_doc)

@@ -139,7 +139,17 @@ async def logout(request: Request, response: Response):
     raw_refresh = request.cookies.get(REFRESH_COOKIE_NAME)
     if raw_refresh:
         db = get_db()
-        await db.refresh_tokens.update_one(
-            {"token_hash": hash_refresh_token(raw_refresh)}, {"$set": {"revoked": True}}
-        )
+        token_hash = hash_refresh_token(raw_refresh)
+        token_doc = await db.refresh_tokens.find_one({"token_hash": token_hash})
+
+        await db.refresh_tokens.update_one({"token_hash": token_hash}, {"$set": {"revoked": True}})
+
+        if token_doc:
+            # Invalidate any access tokens already issued to this user, not
+            # just the refresh token - otherwise a still-valid access token
+            # keeps working until it naturally expires, even after logout.
+            await db.users.update_one(
+                {"_id": token_doc["user_id"]},
+                {"$set": {"tokens_invalid_before": datetime.now(timezone.utc)}},
+            )
     response.delete_cookie(REFRESH_COOKIE_NAME, path="/auth")

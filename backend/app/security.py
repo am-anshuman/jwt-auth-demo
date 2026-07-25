@@ -20,10 +20,12 @@ def get_password_hash(password: str) -> str:
 
 
 def create_access_token(user_id: str) -> Tuple[str, int]:
-    """Short-lived JWT carrying just the user id. Kept in memory client-side."""
+    """Short-lived JWT carrying just the user id. Kept in memory client-side.
+    Includes "iat" so logout can invalidate tokens issued before it, even
+    though the token itself is otherwise stateless."""
+    now = datetime.now(timezone.utc)
     expire_delta = timedelta(minutes=settings.access_token_expire_minutes)
-    expire = datetime.now(timezone.utc) + expire_delta
-    payload = {"sub": user_id, "exp": expire, "type": "access"}
+    payload = {"sub": user_id, "iat": now, "exp": now + expire_delta, "type": "access"}
     token = jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
     return token, int(expire_delta.total_seconds())
 
