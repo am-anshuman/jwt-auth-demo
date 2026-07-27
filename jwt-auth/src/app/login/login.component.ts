@@ -14,17 +14,18 @@ import { AuthService } from '../auth.service';
 export class LoginComponent {
   loading = false;
   errorMessage = '';
-
-  form = this.fb.group({
-    username: ['', Validators.required],
-    password: ['', Validators.required],
-  });
+  form: any;
 
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
     private router: Router
-  ) {}
+  ) {
+      this.form = this.fb.group({
+      username: ['', Validators.required],
+      password: ['', Validators.required],
+    });
+  }
 
   onSubmit(): void {
     if (this.form.invalid) return;
